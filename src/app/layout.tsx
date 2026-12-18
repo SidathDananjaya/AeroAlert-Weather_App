@@ -20,14 +20,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: [
-    { media: "(prefers-color-scheme: dark)", color: "#070B14" },
-    { media: "(prefers-color-scheme: light)", color: "#F4F6FB" },
-  ],
+  // Matches the default dark (night) theme in the mobile browser's address bar.
+  themeColor: "#070B14",
 };
 
-// Applies the saved theme before the page paints, so there is no light/dark flash.
-const themeScript = `try{if(localStorage.getItem("theme")!=="light")document.documentElement.classList.add("dark")}catch(e){}`;
+// Dark (night) mode is the default and is part of the HTML itself. Before the page paints,
+// this switches to light only for visitors who chose light mode earlier.
+const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark")}catch(e){}`;
 
 export default function RootLayout({
   children,
@@ -35,7 +34,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className={`${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`dark ${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
