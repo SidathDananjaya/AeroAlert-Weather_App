@@ -1,301 +1,142 @@
 'use client'
 
-import Image from "next/image";
-import Navbar from "../components/Navbar";
-import { useQuery } from "react-query";
-import axios from "axios";
-import { format, fromUnixTime, parseISO } from "date-fns";
-import Container from "@/components/Container";
-import { convertKelvinToCelsius } from "@/utils/convertKelvinToCelsius";
-import WeatherIcon from "@/components/WeatherIcon";
-import { getDayOrNightIcon } from "@/utils/getDayOrNightIcon";
-import WeatherDetails from "@/components/WeatherDetails";
-import { metersToKilometers } from "@/utils/metersToKilometers";
-import { convertWindSpeed } from "@/utils/convertWindSpeed";
-import ForecastWeatherDetail from "@/components/ForecastWeatherDetail";
-import { useAtom } from "jotai";
-import { loadingCityAtom, placeAtom } from "./atom";
-import { useEffect } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useAtomValue } from "jotai";
+import { LuCloudOff, LuRotateCw } from "react-icons/lu";
+import Header from "@/components/Header";
+import CurrentConditions from "@/components/dashboard/CurrentConditions";
+import DailyForecast from "@/components/dashboard/DailyForecast";
+import Highlights from "@/components/dashboard/Highlights";
+import HourlyForecast from "@/components/dashboard/HourlyForecast";
+import SunCycle from "@/components/dashboard/SunCycle";
+import { fetchWeather, getErrorMessage } from "@/lib/weatherApi";
+import { summarizeDays } from "@/lib/summarize";
+import { cn } from "@/utils/cn";
+import { placeAtom } from "./atom";
 
-interface WeatherDetail {
-  dt: number;
-  main: {
-    temp: number;
-    feels_like: number;
-    temp_min: number;
-    temp_max: number;
-    pressure: number;
-    sea_level: number;
-    grnd_level: number;
-    humidity: number;
-    temp_kf: number;
-  };
-  weather: {
-    id: number;
-    main: string;
-    description: string;
-    icon: string;
-  }[];
-  clouds: {
-    all: number;
-  };
-  wind: {
-    speed: number;
-    deg: number;
-    gust: number;
-  };
-  visibility: number;
-  pop: number;
-  sys: {
-    pod: string;
-  };
-  dt_txt: string;
-}
-
-interface WeatherData {
-  cod: string;
-  message: number;
-  cnt: number;
-  list: WeatherDetail[];
-  city: {
-    id: number;
-    name: string;
-    coord: {
-      lat: number;
-      lon: number;
-    };
-    country: string;
-    population: number;
-    timezone: number;
-    sunrise: number;
-    sunset: number;
-  };
-}
+// Bento layout: phones stack; tablets use 2 columns; desktops use 3.
+const GRID = "grid grid-cols-1 gap-4 sm:gap-5 md:grid-cols-2 lg:grid-cols-3";
+const AREAS = {
+  current: "md:col-span-2",
+  highlights: "",
+  sun: "lg:order-last",
+  hourly: "md:col-span-2 lg:col-span-3",
+  daily: "md:col-span-2",
+};
 
 export default function Home() {
-  const [place, setPlace] = useAtom(placeAtom);
-  const [loadingCity] = useAtom(loadingCityAtom);
+  const place = useAtomValue(placeAtom);
 
-  const { isLoading, error, data, refetch } = useQuery<WeatherData>(
-    "repoData",
-    async () => {
-      const { data } = await axios.get(
-        `https://api.openweathermap.org/data/2.5/forecast?q=${place}&appid=${process.env.NEXT_PUBLIC_WEATHER_KEY}&cnt=56`
-      );
-      return data;
-    }
-  );
-
-  useEffect(() => {
-    refetch();
-  }, [place, refetch]);
-
-  const firstData = data?.list[0];
-  console.log("data", data);
-
-  const uniqueDates = [
-    ...new Set(
-      data?.list.map(
-        (entry) => new Date(entry.dt * 1000).toISOString().split("T")[0]
-      )
-    )
-  ];
-
-  // Filtering data to get the first entry after 6 AM for each unique date
-  const firstDataForEachDate = uniqueDates.map((date) => {
-    return data?.list.find((entry) => {
-      const entryDate = new Date(entry.dt * 1000).toISOString().split("T")[0];
-      const entryTime = new Date(entry.dt * 1000).getHours();
-      return entryDate === date && entryTime >= 6;
-    });
+  // While a new city loads, keep showing the previous one (dimmed) instead of a blank page.
+  const { data, error, isPending, isPlaceholderData, refetch, isRefetching } = useQuery({
+    queryKey: ["weather", place],
+    queryFn: () => fetchWeather(place),
+    placeholderData: keepPreviousData,
   });
 
-  if (isLoading)
-    return (
-      <div className="flex items-center min-h-screen justify-center">
-        <p className="animate-bounce capitalize text-[#44a5ff]">🌥🌦 Weather is Loading... ⛈🌦</p>
-      </div>
-    );
-  if (error)
-    return (
-      <div className="flex items-center min-h-screen justify-center">
-        {/* @ts-ignore */}
-        <p className="text-red-400">{error.message}</p>
-      </div>
-    );
-
   return (
-    <div className="flex flex-col gap-4 bg-gray-100 min-h-screen dark:bg-[#121212]">
-      <Navbar location={data?.city.name} />
-      <main className="px-3 max-w-7xl mx-auto flex flex-col gap-9  w-full  pb-10 pt-4 ">
-        {/* today data  */}
-        {loadingCity ? (
-          <WeatherSkeleton />
-        ) : (
-          <>
-            <section className="space-y-4 ">
-              <div className="space-y-2">
-                <h2 className="flex gap-1 text-2xl  items-end dark:text-[#BB86FC]">
-                  <p>{format(parseISO(firstData?.dt_txt ?? ""), "EEEE")}</p>
-                  <p className="text-lg">
-                    - {format(parseISO(firstData?.dt_txt ?? ""), "dd.MM.yyyy")}
-                  </p>
-                </h2>
-                <Container className=" gap-10 px-6 items-center">
-                  {/* temprature */}
-                  <div className=" flex flex-col px-4 ">
-                    <span className="text-5xl dark:text-white">
-                      {convertKelvinToCelsius(firstData?.main.temp ?? 296.37)}°
-                    </span>
-                    <p className="text-xs space-x-1 whitespace-nowrap dark:text-[#03DAC6]">
-                      <span> Feels like</span>
-                      <span>
-                        {convertKelvinToCelsius(
-                          firstData?.main.feels_like ?? 0
-                        )}
-                        °
-                      </span>
-                    </p>
-                    <p className="text-xs space-x-2 dark:text-[#03DAC6]">
-                      <span>
-                        {convertKelvinToCelsius(firstData?.main.temp_min ?? 0)}
-                        °↓{" "}
-                      </span>
-                      <span>
-                        {" "}
-                        {convertKelvinToCelsius(firstData?.main.temp_max ?? 0)}
-                        °↑
-                      </span>
-                    </p>
-                  </div>
-                  {/* time  and weather  icon */}
-                  <div className="flex gap-10 sm:gap-16 overflow-x-auto w-full justify-between pr-3">
-                    {data?.list.map((d, i) => (
-                      <div
-                        key={i}
-                        className="flex flex-col justify-between gap-2 items-center text-xs font-semibold "
-                      >
-                        <p className="whitespace-nowrap dark:text-[#FFD600]">
-                          {format(parseISO(d.dt_txt), "h:mm a")}
-                        </p>
-                        <WeatherIcon
-                          iconName={getDayOrNightIcon(
-                            d.weather[0].icon,
-                            d.dt_txt
-                          )}
-                        />
-                        <p className="dark:text-[#03DAC6] mb-2">{convertKelvinToCelsius(d?.main.temp ?? 0)}°</p>
-                      </div>
-                    ))}
-                  </div>
-                </Container>
-                <div className=" flex gap-4">
-                  {/* left  */}
-                  <Container className="w-fit  justify-center flex-col px-4 items-center ">
-                    <p className=" capitalize text-center dark:text-[#FFD600]">
-                      {firstData?.weather[0].description}{" "}
-                    </p>
-                    <WeatherIcon
-                      iconName={getDayOrNightIcon(
-                        firstData?.weather[0].icon ?? "",
-                        firstData?.dt_txt ?? ""
-                      )}
-                    />
-                  </Container>
-                  {/* right  */}
-                  <Container className="bg-[#03DAC5] px-6 gap-4 justify-between overflow-x-auto">
-                    <WeatherDetails
-                      visability={metersToKilometers(
-                        firstData?.visibility ?? 10000
-                      )}
-                      airPressure={`${firstData?.main.pressure} hPa`}
-                      humidity={`${firstData?.main.humidity}%`}
-                      sunrise={format(
-                        fromUnixTime(data?.city.sunrise ?? 1702949452),
-                        "H:mm"
-                      )}
-                      sunset={format(
-                        fromUnixTime(data?.city.sunset ?? 1702517657),
-                        "H:mm"
-                      )}
-                      windSpeed={convertWindSpeed(firstData?.wind.speed ?? 1.64)}
-                    />
-                  </Container>
-                </div>
-              </div>
-            </section>
-            {/* 7 day forcast data  */}
-            <section className="flex w-full flex-col gap-4  ">
-              <p className="text-2xl dark:text-[#BB86FC]">Forcast for 7 days</p>
-              {firstDataForEachDate.map((d, i) => (
-                <ForecastWeatherDetail
-                  key={i}
-                  description={d?.weather[0].description ?? ""}
-                  weatehrIcon={d?.weather[0].icon ?? "01d"}
-                  date={format(parseISO(d?.dt_txt ?? ""), "dd.MM")}
-                  day={format(parseISO(d?.dt_txt ?? ""), "EEEE")}
-                  feels_like={d?.main.feels_like ?? 0}
-                  temp={d?.main.temp ?? 0}
-                  temp_max={d?.main.temp_max ?? 0}
-                  temp_min={d?.main.temp_min ?? 0}
-                  airPressure={`${d?.main.pressure} hPa `}
-                  humidity={`${d?.main.humidity}% `}
-                  sunrise={format(
-                    fromUnixTime(data?.city.sunrise ?? 1702517657),
-                    "H:mm"
-                  )}
-                  sunset={format(
-                    fromUnixTime(data?.city.sunset ?? 1702517657),
-                    "H:mm"
-                  )}
-                  visability={`${metersToKilometers(d?.visibility ?? 10000)} `}
-                  windSpeed={`${convertWindSpeed(d?.wind.speed ?? 1.64)} `}
-                />
-              ))}
-            </section>
-          </>
-        )}
+    <>
+      <Header />
+      <main className="mx-auto w-full max-w-6xl flex-1 px-3 pb-12 pt-5 sm:px-6 sm:pt-6 lg:px-8">
+        {isPending ? (
+          <DashboardSkeleton />
+        ) : error && !data ? (
+          <ErrorState message={getErrorMessage(error)} onRetry={() => refetch()} retrying={isRefetching} />
+        ) : data ? (
+          <div
+            // A new city remounts the cards, so their entrance animations play again.
+            key={`${data.current.name}|${data.current.sys.country}`}
+            aria-busy={isPlaceholderData}
+            className={cn(GRID, "transition-opacity duration-300", isPlaceholderData && "pointer-events-none opacity-50")}
+          >
+            {(() => {
+              const days = summarizeDays(data.forecast, data.current);
+              const today = days[0];
+              return (
+                <>
+                  <CurrentConditions
+                    current={data.current}
+                    high={today?.max ?? data.current.main.temp_max}
+                    low={today?.min ?? data.current.main.temp_min}
+                    className={cn(AREAS.current, "motion-safe:animate-fade-up")}
+                  />
+                  <Highlights current={data.current} className={cn(AREAS.highlights, "motion-safe:animate-fade-up [animation-delay:80ms]")} />
+                  <SunCycle current={data.current} className={cn(AREAS.sun, "motion-safe:animate-fade-up [animation-delay:240ms]")} />
+                  <HourlyForecast
+                    current={data.current}
+                    forecast={data.forecast}
+                    className={cn(AREAS.hourly, "motion-safe:animate-fade-up [animation-delay:160ms]")}
+                  />
+                  <DailyForecast days={days} className={cn(AREAS.daily, "motion-safe:animate-fade-up [animation-delay:200ms]")} />
+                </>
+              );
+            })()}
+          </div>
+        ) : null}
       </main>
+    </>
+  );
+}
+
+function ErrorState({ message, onRetry, retrying }: { message: string; onRetry: () => void; retrying: boolean }) {
+  return (
+    <div role="alert" className="glass mx-auto mt-10 flex max-w-md flex-col items-center px-6 py-12 text-center">
+      <span className="grid h-14 w-14 place-items-center rounded-2xl bg-rose-500/10 text-rose-500 dark:text-rose-300">
+        <LuCloudOff aria-hidden className="h-7 w-7" />
+      </span>
+      <h1 className="mt-5 font-display text-2xl font-semibold">Weather unavailable</h1>
+      <p className="text-muted mt-2 text-sm first-letter:uppercase">{message}</p>
+      <button
+        type="button"
+        onClick={onRetry}
+        disabled={retrying}
+        className="mt-6 inline-flex h-11 cursor-pointer items-center gap-2 rounded-xl bg-gradient-to-r from-sky-500 to-indigo-500 px-5 text-sm font-semibold text-white shadow-lg shadow-sky-500/20 transition-opacity duration-200 hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-2 disabled:cursor-wait disabled:opacity-60 dark:ring-offset-midnight"
+      >
+        <LuRotateCw aria-hidden className={cn("h-4 w-4", retrying && "animate-spin")} />
+        Try again
+      </button>
     </div>
   );
 }
 
-function WeatherSkeleton() {
-  return (
-    <section className="space-y-8 ">
-      {/* Today's data skeleton */}
-      <div className="space-y-2 animate-pulse">
-        {/* Date skeleton */}
-        <div className="flex gap-1 text-2xl items-end ">
-          <div className="h-6 w-24 bg-gray-300 rounded"></div>
-          <div className="h-6 w-24 bg-gray-300 rounded"></div>
-        </div>
+function Bone({ className }: { className?: string }) {
+  return <div className={cn("rounded-lg bg-slate-900/[0.07] dark:bg-white/[0.07]", className)} />;
+}
 
-        {/* Time wise temperature skeleton */}
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[1, 2, 3, 4].map((index) => (
-            <div key={index} className="flex flex-col items-center space-y-2">
-              <div className="h-6 w-16 bg-gray-300 rounded"></div>
-              <div className="h-6 w-6 bg-gray-300 rounded-full"></div>
-              <div className="h-6 w-16 bg-gray-300 rounded"></div>
-            </div>
+function DashboardSkeleton() {
+  return (
+    <div className={cn(GRID, "animate-pulse")} role="status" aria-label="Loading weather">
+      <div className={cn("glass flex min-h-[22rem] flex-col p-6 sm:p-8", AREAS.current)}>
+        <Bone className="h-3 w-24" />
+        <Bone className="mt-4 h-9 w-56" />
+        <Bone className="mt-2 h-4 w-44" />
+        <Bone className="mt-8 h-24 w-40" />
+        <Bone className="mt-4 h-5 w-32" />
+      </div>
+      <div className={cn("glass grid grid-cols-2 content-start gap-3 p-6", AREAS.highlights)}>
+        <Bone className="col-span-2 h-6 w-40" />
+        {Array.from({ length: 6 }, (_, i) => (
+          <Bone key={i} className="h-24 rounded-2xl" />
+        ))}
+      </div>
+      <div className={cn("glass p-6", AREAS.sun)}>
+        <Bone className="h-6 w-36" />
+        <Bone className="mx-auto mt-6 h-28 w-full max-w-[17rem] rounded-t-full" />
+      </div>
+      <div className={cn("glass p-6", AREAS.hourly)}>
+        <Bone className="h-6 w-36" />
+        <div className="mt-4 flex gap-2.5 overflow-hidden">
+          {Array.from({ length: 9 }, (_, i) => (
+            <Bone key={i} className="h-36 min-w-[5rem] flex-1 rounded-2xl" />
           ))}
         </div>
       </div>
-
-      {/* 7 days forecast skeleton */}
-      <div className="flex flex-col gap-4 animate-pulse">
-        <p className="text-2xl h-8 w-36 bg-gray-300 rounded"></p>
-
-        {[1, 2, 3, 4, 5, 6, 7].map((index) => (
-          <div key={index} className="grid grid-cols-2 md:grid-cols-4 gap-4 ">
-            <div className="h-8 w-28 bg-gray-300 rounded"></div>
-            <div className="h-10 w-10 bg-gray-300 rounded-full"></div>
-            <div className="h-8 w-28 bg-gray-300 rounded"></div>
-            <div className="h-8 w-28 bg-gray-300 rounded"></div>
-          </div>
+      <div className={cn("glass space-y-4 p-6", AREAS.daily)}>
+        <Bone className="h-6 w-36" />
+        {Array.from({ length: 5 }, (_, i) => (
+          <Bone key={i} className="h-10" />
         ))}
       </div>
-    </section>
+    </div>
   );
 }

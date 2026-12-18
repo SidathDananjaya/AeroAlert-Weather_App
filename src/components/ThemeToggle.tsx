@@ -1,48 +1,35 @@
-import { useEffect, useState } from "react";
-import { BsSunFill } from "react-icons/bs";
-import { BsFillMoonStarsFill } from "react-icons/bs";
-import { GoSun } from "react-icons/go";
+"use client";
 
-const ThemeToggle = () => {
-    const [darkMode, setDarkMode] = useState(true);
+import { useSyncExternalStore } from "react";
+import { LuMoonStar, LuSun } from "react-icons/lu";
 
-    useEffect(() => {
-        const theme = localStorage.getItem("theme")
-        if (theme === "dark") setDarkMode(true)
-    }, [])
+// The theme lives on <html class="dark">, set before paint by the inline script in layout.tsx.
+function subscribe(onChange: () => void) {
+    const observer = new MutationObserver(onChange);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+    return () => observer.disconnect();
+}
+const getSnapshot = () => document.documentElement.classList.contains("dark");
+const getServerSnapshot = () => true;
 
-    useEffect(() => {
-        if (darkMode) {
-            document.documentElement.classList.add('dark')
-            localStorage.setItem("theme", "dark")
-        } else {
-            document.documentElement.classList.remove('dark')
-            localStorage.setItem("theme", "light")
-        }
-    }, [darkMode])
+export default function ThemeToggle() {
+    const darkMode = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+
+    function toggle() {
+        const next = !darkMode;
+        document.documentElement.classList.toggle("dark", next);
+        localStorage.setItem("theme", next ? "dark" : "light");
+    }
 
     return (
-        // <div
-        //     className="relative w-16 h-8 flex items-center dark:bg-white bg-black cursor-pointer rounded-full p-1"
-        //     onClick={() => setDarkMode(!darkMode)}
-        // >
-        //     <BsFillMoonStarsFill className="text-white" size={18} />
-        //     <div className="absolute bg-white dark:bg-black w-6 h-6 rounded-full shadow-md transform transition-transform duration-300"
-        //         style={darkMode ? { left: "2px" } : { right: "2px" }}
-        //     ></div>
-        //     <BsSunFill className="ml-auto text-black-400" size={18} />
-        // </div>
-        // <div
-        //     className="cursor-pointer ml-8 bg-slate-200 dark:bg-dark_mode p-3 shadow-sm rounded-xl"
-        //     onClick={() => setDarkMode(!darkMode)}
-        // >
-        <div
-            className="cursor-pointer ml-2 p-3 rounded-xl"
-            onClick={() => setDarkMode(!darkMode)}
+        <button
+            type="button"
+            aria-label={darkMode ? "Switch to light mode" : "Switch to dark mode"}
+            title={darkMode ? "Light mode" : "Dark mode"}
+            className="icon-button"
+            onClick={toggle}
         >
-            {darkMode ? <GoSun className="text-white" size={20} /> : <BsFillMoonStarsFill className="text-black" size={20} />}
-        </div>
-    )
+            {darkMode ? <LuSun className="h-5 w-5" /> : <LuMoonStar className="h-5 w-5" />}
+        </button>
+    );
 }
-
-export default ThemeToggle
