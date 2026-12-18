@@ -1,3 +1,333 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  html {
+    color-scheme: light;
+    -webkit-tap-highlight-color: transparent;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+  body {
+    @apply bg-porcelain font-sans text-slate-900 antialiased dark:bg-midnight dark:text-slate-100;
+  }
+  ::selection {
+    @apply bg-sky-300/40 text-slate-900 dark:bg-sky-400/30 dark:text-white;
+  }
+}
+
+@layer components {
+  /* Frosted card. Opaque enough in light mode to keep text contrast. */
+  .glass {
+    @apply rounded-3xl border border-white/70 bg-white/75 shadow-[0_1px_0_rgba(255,255,255,0.8)_inset,0_12px_40px_-12px_rgba(15,23,42,0.12)] backdrop-blur-xl
+      dark:border-white/[0.08] dark:bg-white/[0.035] dark:shadow-[0_1px_0_rgba(255,255,255,0.06)_inset,0_20px_50px_-20px_rgba(0,0,0,0.6)];
+  }
+  .eyebrow {
+    @apply text-[0.7rem] font-semibold uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400;
+  }
+  .text-muted {
+    @apply text-slate-600 dark:text-slate-400;
+  }
+  .text-gradient {
+    @apply bg-gradient-to-r from-sky-500 to-indigo-500 bg-clip-text text-transparent dark:from-sky-300 dark:to-indigo-300;
+  }
+  .icon-button {
+    @apply grid h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-xl text-slate-600 transition-colors duration-200
+      hover:bg-slate-900/5 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400
+      disabled:cursor-wait disabled:opacity-60 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white;
+  }
+  .tile {
+    @apply rounded-2xl border border-slate-900/[0.04] bg-slate-900/[0.025] p-4 dark:border-white/[0.04] dark:bg-white/[0.03];
+  }
+}
+
+@layer utilities {
+  .scrollbar-thin {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.4) transparent;
+  }
+}
+
+/* ---------- Weather scenes (transform/opacity only, so they stay on the GPU) ---------- */
+
+/* Particle distances are measured in the scene's own size (cqh/cqw). */
+.scene {
+  container-type: size;
+}
+
+.raindrop {
+  position: absolute;
+  top: 0;
+  border-radius: 9999px;
+  background: linear-gradient(to bottom, transparent, currentColor);
+  animation: rain-fall linear infinite;
+  will-change: transform;
+}
+@keyframes rain-fall {
+  from { transform: translate3d(0, -25cqh, 0); }
+  to   { transform: translate3d(0, 115cqh, 0); }
+}
+
+.splash {
+  position: absolute;
+  width: 16px;
+  height: 5px;
+  border-radius: 50%;
+  border: 1px solid currentColor;
+  opacity: 0;
+  animation: splash 1.4s ease-out infinite;
+}
+@keyframes splash {
+  0%       { transform: scale(0.2); opacity: 0; }
+  10%      { opacity: 1; }
+  60%,100% { transform: scale(1.2); opacity: 0; }
+}
+
+.snowflake {
+  position: absolute;
+  top: 0;
+  animation: snow-fall linear infinite;
+  will-change: transform;
+}
+.snowflake > span {
+  display: block;
+  border-radius: 9999px;
+  background: currentColor;
+  box-shadow: 0 0 6px currentColor;
+  animation: snow-sway ease-in-out infinite alternate;
+}
+@keyframes snow-fall {
+  from { transform: translate3d(0, -10cqh, 0); }
+  to   { transform: translate3d(0, 110cqh, 0); }
+}
+@keyframes snow-sway {
+  from { transform: translateX(-12px); }
+  to   { transform: translateX(12px); }
+}
+
+.star {
+  animation: twinkle ease-in-out infinite;
+}
+@keyframes twinkle {
+  0%, 100% { opacity: 0.15; transform: scale(0.8); }
+  50%      { opacity: 1; transform: scale(1); }
+}
+
+.cloud-drift {
+  animation: cloud-drift linear infinite;
+  will-change: transform;
+}
+@keyframes cloud-drift {
+  from { transform: translate3d(-60cqw, 0, 0); }
+  to   { transform: translate3d(110cqw, 0, 0); }
+}
+
+.fog-band {
+  animation: fog-drift ease-in-out infinite alternate;
+}
+@keyframes fog-drift {
+  from { transform: translateX(-10%); opacity: 0.6; }
+  to   { transform: translateX(10%); opacity: 1; }
+}
+
+.lightning {
+  opacity: 0;
+  animation: lightning 8s linear infinite;
+}
+@keyframes lightning {
+  0%, 88%, 100% { opacity: 0; }
+  89% { opacity: 0.5; }
+  90% { opacity: 0.08; }
+  92% { opacity: 0.35; }
+  95% { opacity: 0; }
+}
+
+/* Hero icon */
+.sun-rise {
+  animation: sun-rise 2.4s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes sun-rise {
+  from { transform: translateY(55%) scale(0.85); opacity: 0; }
+  to   { transform: none; opacity: 1; }
+}
+.spin-slow {
+  animation: spin 50s linear infinite;
+}
+.sun-rays {
+  background: repeating-conic-gradient(from 0deg, rgb(251 191 36 / 0.28) 0deg 5deg, transparent 5deg 20deg);
+  -webkit-mask-image: radial-gradient(circle, #000 22%, transparent 68%);
+  mask-image: radial-gradient(circle, #000 22%, transparent 68%);
+  animation: spin 90s linear infinite reverse, fade-in 3s ease-out both;
+}
+.sun-glow,
+.moon-glow {
+  animation: glow-pulse 6s ease-in-out infinite;
+}
+@keyframes glow-pulse {
+  0%, 100% { opacity: 0.6; transform: scale(1); }
+  50%      { opacity: 1; transform: scale(1.12); }
+}
+@keyframes fade-in {
+  from { opacity: 0; }
+}
+.icon-float {
+  animation: icon-float 6s ease-in-out infinite;
+}
+@keyframes icon-float {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-8px); }
+}
+
+/* ---------- Card micro-animations ---------- */
+
+/* Staggered entrance: set --i on each item (0, 1, 2, ...). */
+.enter {
+  animation: enter-up 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--base, 150ms) + var(--i, 0) * 55ms);
+}
+@keyframes enter-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: none; }
+}
+
+/* Temperature range bars grow from the left. */
+.bar-grow {
+  transform-origin: left center;
+  animation: bar-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(350ms + var(--i, 0) * 80ms);
+}
+@keyframes bar-grow {
+  from { transform: scaleX(0); opacity: 0; }
+  to   { transform: scaleX(1); opacity: 1; }
+}
+
+/* Soft pulsing ring around the "Now" slot. */
+.pulse-ring {
+  animation: pulse-ring 3.2s ease-in-out infinite;
+}
+@keyframes pulse-ring {
+  0%, 100% { opacity: 0.35; }
+  50%      { opacity: 1; }
+}
+
+/* Rain-chance droplet: a tiny drip. */
+.drip {
+  animation: drip 2.4s ease-in-out infinite;
+  animation-delay: calc(var(--i, 0) * 150ms);
+}
+@keyframes drip {
+  0%, 60%, 100% { transform: translateY(0); }
+  75%           { transform: translateY(2px); }
+}
+
+/* Small floating icon (lighter than the hero's float). */
+.float-sm {
+  animation: float-sm 4.5s ease-in-out infinite;
+}
+@keyframes float-sm {
+  0%, 100% { transform: translateY(0); }
+  50%      { transform: translateY(-3px); }
+}
+
+/* Wind arrow sways around its bearing (--bearing set inline). */
+.wind-sway {
+  animation: wind-sway 3.5s ease-in-out infinite;
+}
+@keyframes wind-sway {
+  0%, 100% { transform: rotate(calc(var(--bearing) - 10deg)); }
+  50%      { transform: rotate(calc(var(--bearing) + 10deg)); }
+}
+
+/* Sunrise icon nudges up, sunset icon nudges down. */
+.rise-nudge {
+  animation: rise-nudge 4s ease-in-out infinite;
+}
+.set-nudge {
+  animation: rise-nudge 4s ease-in-out infinite reverse;
+}
+@keyframes rise-nudge {
+  0%, 100% { transform: translateY(1px); }
+  50%      { transform: translateY(-2px); }
+}
+
+/* Sun & daylight: the arc draws itself and the sun travels to its current position. */
+.arc-draw {
+  animation: arc-draw 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+@keyframes arc-draw {
+  from { stroke-dashoffset: var(--progress); }
+  to   { stroke-dashoffset: 0; }
+}
+.sun-travel {
+  transform-box: view-box;
+  transform: rotate(var(--sun-angle));
+  animation: sun-travel 1.8s cubic-bezier(0.22, 1, 0.36, 1) 0.4s both;
+}
+@keyframes sun-travel {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(var(--sun-angle)); }
+}
+.sun-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: glow-pulse 4s ease-in-out infinite;
+}
+
+/* Lighter scenes on phones */
+@media (max-width: 640px) {
+  .raindrop:nth-child(even),
+  .snowflake:nth-child(3n) {
+    display: none;
+  }
+}
+
+/* Mood tint for the page-wide aurora, set from the current conditions */
+.aurora-a,
+.aurora-b,
+.aurora-c {
+  transition: background-color 1.5s ease;
+}
+html[data-weather="clear-day"] .aurora-c { background-color: rgb(251 191 36 / 0.45); }
+html[data-weather="clear-day"] .aurora-b { background-color: rgb(253 186 116 / 0.3); }
+html[data-weather="rain"] .aurora-a,
+html[data-weather="drizzle"] .aurora-a,
+html[data-weather="heavy-rain"] .aurora-a { background-color: rgb(56 189 248 / 0.4); }
+html[data-weather="rain"] .aurora-c,
+html[data-weather="drizzle"] .aurora-c,
+html[data-weather="heavy-rain"] .aurora-c { background-color: rgb(59 130 246 / 0.25); }
+html[data-weather="storm"] .aurora-b { background-color: rgb(167 139 250 / 0.4); }
+html[data-weather="storm"] .aurora-c { background-color: rgb(99 102 241 / 0.3); }
+html[data-weather="snow"] .aurora-a { background-color: rgb(165 243 252 / 0.5); }
+html[data-weather="snow"] .aurora-c { background-color: rgb(224 242 254 / 0.6); }
+html[data-weather="fog"] .aurora-c { background-color: rgb(203 213 225 / 0.5); }
+html[data-weather="clear-night"] .aurora-c,
+html[data-weather="clouds-night"] .aurora-c { background-color: rgb(129 140 248 / 0.3); }
+
+html.dark[data-weather="clear-day"] .aurora-c { background-color: rgb(251 191 36 / 0.12); }
+html.dark[data-weather="clear-day"] .aurora-b { background-color: rgb(251 146 60 / 0.1); }
+html.dark[data-weather="rain"] .aurora-a,
+html.dark[data-weather="drizzle"] .aurora-a,
+html.dark[data-weather="heavy-rain"] .aurora-a { background-color: rgb(14 165 233 / 0.18); }
+html.dark[data-weather="rain"] .aurora-c,
+html.dark[data-weather="drizzle"] .aurora-c,
+html.dark[data-weather="heavy-rain"] .aurora-c { background-color: rgb(37 99 235 / 0.12); }
+html.dark[data-weather="storm"] .aurora-b { background-color: rgb(139 92 246 / 0.2); }
+html.dark[data-weather="storm"] .aurora-c { background-color: rgb(79 70 229 / 0.14); }
+html.dark[data-weather="snow"] .aurora-a { background-color: rgb(103 232 249 / 0.12); }
+html.dark[data-weather="snow"] .aurora-c { background-color: rgb(186 230 253 / 0.08); }
+html.dark[data-weather="fog"] .aurora-c { background-color: rgb(148 163 184 / 0.1); }
+html.dark[data-weather="clear-night"] .aurora-c,
+html.dark[data-weather="clouds-night"] .aurora-c { background-color: rgb(99 102 241 / 0.12); }
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

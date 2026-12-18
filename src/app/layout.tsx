@@ -1,32 +1,57 @@
-'use client'
-
-// import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { QueryClient, QueryClientProvider, useQuery } from 'react-query'
+import Providers from "./providers";
+import Footer from "@/components/Footer";
 
-const inter = Inter({ subsets: ["latin"] });
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter", display: "swap" });
+const playfair = Playfair_Display({
+  subsets: ["latin"],
+  variable: "--font-playfair",
+  display: "swap",
+});
 
-// export const metadata: Metadata = {
-//   title: "AeroAlert",
-//   description: "Find any weather forecast at any time",
-// };
+export const metadata: Metadata = {
+  title: "AeroAlert · Weather, beautifully forecast",
+  description:
+    "Live conditions, hourly outlook and a 5-day forecast for any city in the world.",
+};
+
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#070B14" },
+    { media: "(prefers-color-scheme: light)", color: "#F4F6FB" },
+  ],
+};
+
+// Applies the saved theme before the page paints, so there is no light/dark flash.
+const themeScript = `try{if(localStorage.getItem("theme")!=="light")document.documentElement.classList.add("dark")}catch(e){}`;
 
 export default function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const queryClient = new QueryClient()
   return (
-    <html lang="en">
+    <html lang="en" className={`${inter.variable} ${playfair.variable}`} suppressHydrationWarning>
       <head>
-        <title>AeroAlert</title>
-        <meta name='description' content='Find any weather forecast at any time' />
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <QueryClientProvider client={queryClient}>
-        <body className={inter.className}>{children}</body>
-      </QueryClientProvider>
+      {/* Browser extensions (e.g. Grammarly) add attributes to <body>; don't treat that as a mismatch. */}
+      <body suppressHydrationWarning>
+        <div className="relative isolate flex min-h-dvh flex-col overflow-x-clip">
+          {/* Ambient aurora glow behind the glass cards */}
+          <div aria-hidden className="pointer-events-none fixed inset-0 -z-10 overflow-hidden">
+            <div className="aurora-a absolute -top-48 left-[10%] h-[38rem] w-[38rem] rounded-full bg-sky-300/30 blur-[120px] dark:bg-sky-500/[0.13]" />
+            <div className="aurora-b absolute right-[-12rem] top-1/4 h-[34rem] w-[34rem] rounded-full bg-indigo-300/30 blur-[120px] dark:bg-indigo-500/[0.14]" />
+            <div className="aurora-c absolute bottom-[-14rem] left-[-10rem] h-[30rem] w-[30rem] rounded-full bg-amber-200/40 blur-[120px] dark:bg-amber-400/[0.06]" />
+          </div>
+          <Providers>{children}</Providers>
+          <Footer />
+        </div>
+      </body>
     </html>
   );
 }
