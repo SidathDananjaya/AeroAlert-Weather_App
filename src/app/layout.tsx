@@ -26,7 +26,11 @@ export const viewport: Viewport = {
 
 // Dark (night) mode is the default and is part of the HTML itself. Before the page paints,
 // this switches to light only for visitors who chose light mode earlier.
-const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark")}catch(e){}`;
+//
+// It also removes the "hosted on Netlify" comment and line break that Netlify adds to <head>
+// on production *.netlify.app pages. React doesn't expect that extra text, so without this it
+// throws hydration error #418. React renders no comments or text in <head>, so nothing of ours is lost.
+const themeScript = `try{if(localStorage.getItem("theme")==="light")document.documentElement.classList.remove("dark")}catch(e){}try{for(var n=document.head.firstChild;n;){var x=n.nextSibling;if(n.nodeType===8||(n.nodeType===3&&!n.nodeValue.trim()))n.remove();n=x}}catch(e){}`;
 
 export default function RootLayout({
   children,
